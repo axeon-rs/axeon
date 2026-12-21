@@ -166,7 +166,7 @@ impl Worker {
             return self;
         }
         let cron = match Cron::parse(expression) {
-            Ok(cron) if cron.next_after(chrono::Utc::now()).is_some() => cron,
+            Ok(cron) if cron.next_after(time::OffsetDateTime::now_utc()).is_some() => cron,
             Ok(_) => {
                 self.errors.push(format!("schedule {:?}: {:?} never matches", name, expression));
                 return self;
@@ -599,7 +599,7 @@ async fn release(pool: &PgPool, id: i64, attempt: i32) -> sqlx::Result<()> {
 /// Records a schedule, keeping its next run time unless the expression
 /// changed.
 async fn declare(pool: &PgPool, schedule: &Schedule) -> sqlx::Result<()> {
-    let next = schedule.cron.next_after(chrono::Utc::now());
+    let next = schedule.cron.next_after(time::OffsetDateTime::now_utc());
     sqlx::query(
         "INSERT INTO axeon_jobs_schedules (name, expression, next_run_at) VALUES ($1, $2, $3) \
          ON CONFLICT (name) DO UPDATE SET expression = EXCLUDED.expression, \
@@ -644,7 +644,7 @@ async fn scheduler(pool: PgPool, schedules: Vec<Schedule>, mut stopped: watch::R
 /// next run. The next run time is advanced with a compare-and-swap in the
 /// same transaction as the insert, so only one worker enqueues each run.
 async fn tick(pool: &PgPool, schedule: &Schedule) -> sqlx::Result<Duration> {
-    let row: Option<(chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>)> =
+    let row: Option<(time::OffsetDateTime, time::OffsetDateTime)> =
         sqlx::query_as("SELECT next_run_at, now() FROM axeon_jobs_schedules WHERE name = $1")
             .bind(&schedule.name)
             .fetch_optional(pool)
@@ -654,7 +654,7 @@ async fn tick(pool: &PgPool, schedule: &Schedule) -> sqlx::Result<Duration> {
         declare(pool, schedule).await?;
         return Ok(Duration::ZERO);
     };
-    let until = |t: chrono::DateTime<chrono::Utc>| (t - now).to_std().unwrap_or_default();
+    let until = |t: time::OffsetDateTime| Duration::try_from(t - now).unwrap_or_default();
     if due > now {
         return Ok(until(due));
     }

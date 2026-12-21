@@ -139,11 +139,18 @@ fn to_json(column: &str, value: Value) -> Result<Json> {
         Value::F64(v) => Json::from(v),
         Value::Text(v) => Json::from(v),
         Value::Bytes(v) => Json::from(URL_SAFE_NO_PAD.encode(v)),
-        #[cfg(feature = "chrono")]
-        Value::DateTime(v) => Json::from(v.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true)),
-        #[cfg(feature = "chrono")]
-        Value::NaiveDateTime(v) => Json::from(v.format("%Y-%m-%dT%H:%M:%S%.f").to_string()),
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
+        Value::DateTime(v) => Json::from(
+            v.to_offset(time::UtcOffset::UTC)
+                .format(&time::format_description::well_known::Rfc3339)
+                .map_err(|e| Error::Config(format!("cursor pagination: invalid `{}` timestamp: {}", column, e)))?,
+        ),
+        #[cfg(feature = "time")]
+        Value::NaiveDateTime(v) => Json::from(
+            v.format(&time::format_description::well_known::Iso8601::DATE_TIME)
+                .map_err(|e| Error::Config(format!("cursor pagination: invalid `{}` timestamp: {}", column, e)))?,
+        ),
+        #[cfg(feature = "time")]
         Value::Date(v) => Json::from(v.to_string()),
         #[cfg(feature = "uuid")]
         Value::Uuid(v) => Json::from(v.to_string()),
@@ -160,19 +167,52 @@ fn from_json(kind: Kind, json: &Json) -> Option<Value> {
         Kind::F64 => Value::F64(json.as_f64()?),
         Kind::Text => Value::Text(json.as_str()?.to_string()),
         Kind::Bytes => Value::Bytes(URL_SAFE_NO_PAD.decode(json.as_str()?).ok()?),
-        #[cfg(feature = "chrono")]
-        Kind::DateTime => {
-            Value::DateTime(chrono::DateTime::parse_from_rfc3339(json.as_str()?).ok()?.with_timezone(&chrono::Utc))
+        #[cfg(feature = "time")]
+        Kind::DateTime => Value::DateTime(
+            time::OffsetDateTime::parse(json.as_str()?, &time::format_description::well_known::Rfc3339)
+                .ok()?
+                .to_offset(time::UtcOffset::UTC),
+        ),
+        #[cfg(feature = "time")]
+        Kind::NaiveDateTime => Value::NaiveDateTime(
+            time::PrimitiveDateTime::parse(json.as_str()?, &time::format_description::well_known::Iso8601::DATE_TIME).ok()?,
+        ),
+        #[cfg(feature = "time")]
+        Kind::Date => {
+            Value::Date(time::Date::parse(json.as_str()?, &time::format_description::well_known::Iso8601::DATE).ok()?)
         }
-        #[cfg(feature = "chrono")]
-        Kind::NaiveDateTime => {
-            Value::NaiveDateTime(chrono::NaiveDateTime::parse_from_str(json.as_str()?, "%Y-%m-%dT%H:%M:%S%.f").ok()?)
-        }
-        #[cfg(feature = "chrono")]
-        Kind::Date => Value::Date(json.as_str()?.parse().ok()?),
         #[cfg(feature = "uuid")]
         Kind::Uuid => Value::Uuid(json.as_str()?.parse().ok()?),
         #[allow(unreachable_patterns)]
         _ => return None,
     })
+}
+
+#[cfg(all(test, feature = "time"))]
+mod tests {
+    use super::*;
+    use time::{Date, Month, PrimitiveDateTime, Time, UtcOffset};
+
+    #[test]
+    fn time_cursor_round_trip() {
+        let date = Date::from_calendar_date(2026, Month::October, 22).unwrap();
+        let whole = PrimitiveDateTime::new(date, Time::from_hms(14, 30, 5).unwrap());
+        let frac = PrimitiveDateTime::new(date, Time::from_hms_nano(14, 30, 5, 123_456_789).unwrap());
+        let samples = [
+            (Kind::DateTime, Value::DateTime(whole.assume_utc())),
+            (Kind::DateTime, Value::DateTime(frac.assume_offset(UtcOffset::from_hms(8, 0, 0).unwrap()))),
+            (Kind::NaiveDateTime, Value::NaiveDateTime(whole)),
+            (Kind::NaiveDateTime, Value::NaiveDateTime(frac)),
+            (Kind::Date, Value::Date(date)),
+        ];
+        for (kind, value) in samples {
+            let encoded = to_json("ts", value.clone()).unwrap();
+            let decoded = from_json(kind, &encoded).unwrap();
+            let expected = match value {
+                Value::DateTime(dt) => Value::DateTime(dt.to_offset(UtcOffset::UTC)),
+                other => other,
+            };
+            assert_eq!(decoded, expected, "encoded={}", encoded);
+        }
+    }
 }

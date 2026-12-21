@@ -2,7 +2,7 @@
 
 use crate::{pool, Error, Result};
 use axeon_orm::Db;
-use chrono::{DateTime, Utc};
+use time::OffsetDateTime;
 use serde::Serialize;
 use std::time::Duration;
 
@@ -56,9 +56,11 @@ pub struct FailedJob {
     /// The last run's error.
     pub last_error: Option<String>,
     /// When it was enqueued.
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
     /// When it failed.
-    pub failed_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub failed_at: OffsetDateTime,
 }
 
 impl Jobs {

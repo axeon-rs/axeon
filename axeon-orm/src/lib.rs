@@ -84,13 +84,13 @@
 //! | `#[model(unique)]`, `#[model(index)]` | Unique constraint, index |
 //! | `#[model(belongs_to = User)]` | `Post::USER`, `post.user()`; a foreign key to `users.id` |
 //! | `on_delete = "cascade"` | With `belongs_to`: the `ON DELETE` action |
-//! | `#[model(created_at)]`, `#[model(updated_at)]` | Set to now on insert / every save (feature `chrono`) |
+//! | `#[model(created_at)]`, `#[model(updated_at)]` | Set to now on insert / every save (feature `time`) |
 //! | `#[model(default)]` | The database fills it on insert; `default = "SQL"` sets the expression for `create_table` |
 //! | `#[model(skip)]` | Not a column; `Default::default()` when loaded |
 //!
 //! Supported field types are those implementing [`SqlType`]: `bool`, `i32`,
 //! `i64`, `f64`, `String`, `Vec<u8>`, `Option<T>` for nullable columns,
-//! and with features `chrono`, `uuid` and `json` their types. Match the
+//! and with features `time`, `uuid` and `json` their types. Match the
 //! integer width to the column: `i32` for `INTEGER`, `i64` for `BIGINT`.
 //!
 //! # Enums
@@ -152,7 +152,7 @@
 //! | `sqlite` | yes | SQLite |
 //! | `mysql` | no | MySQL 8 (MariaDB 10.5+ should work but isn't tested) |
 //! | `tls` | yes | Encrypted connections (rustls), needed by most managed databases and MySQL 8's default login |
-//! | `chrono` | yes | `DateTime<Utc>`, `NaiveDateTime`, `NaiveDate` columns and timestamps |
+//! | `time` | yes | `OffsetDateTime`, `PrimitiveDateTime`, `Date` columns and timestamps |
 //! | `json` | yes | `serde_json::Value` and `sqlx::types::Json<T>` columns |
 //! | `axeon` | yes | The [`server`] module |
 //! | `uuid` | no | `Uuid` columns |
@@ -211,7 +211,7 @@ pub mod broadcast;
 pub mod idempotency;
 #[cfg(feature = "postgres")]
 pub mod notify;
-#[cfg(all(feature = "postgres", feature = "chrono"))]
+#[cfg(all(feature = "postgres", feature = "time"))]
 pub mod partition;
 pub mod relation;
 pub mod schema;

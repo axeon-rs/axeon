@@ -555,11 +555,13 @@ fn to_json(value: Value) -> serde_json::Value {
         Value::F64(v) => serde_json::Number::from_f64(v).map(Json::Number).unwrap_or(Json::Null),
         Value::Text(v) => Json::from(v),
         Value::Bytes(v) => Json::from(v),
-        #[cfg(feature = "chrono")]
-        Value::DateTime(v) => Json::from(v.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true)),
-        #[cfg(feature = "chrono")]
-        Value::NaiveDateTime(v) => Json::from(v.format("%Y-%m-%dT%H:%M:%S%.f").to_string()),
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
+        Value::DateTime(v) => {
+            Json::from(v.to_offset(time::UtcOffset::UTC).format(&time::format_description::well_known::Rfc3339).unwrap_or_default())
+        }
+        #[cfg(feature = "time")]
+        Value::NaiveDateTime(v) => Json::from(v.format(&time::format_description::well_known::Iso8601::DATE_TIME).unwrap_or_default()),
+        #[cfg(feature = "time")]
         Value::Date(v) => Json::from(v.to_string()),
         #[cfg(feature = "uuid")]
         Value::Uuid(v) => Json::from(v.to_string()),

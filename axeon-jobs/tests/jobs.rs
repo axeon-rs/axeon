@@ -362,7 +362,7 @@ async fn unique_keys_and_delays() {
     // Delays: the sleeping worker wakes for the due time, not its 60s poll.
     let started = Instant::now();
     axeon_jobs::enqueue_with(&db, &record("delayed"), Enqueue::new().delay(Duration::from_millis(400))).await.unwrap();
-    axeon_jobs::enqueue_with(&db, &record("at"), Enqueue::new().run_at(chrono::Utc::now() + chrono::Duration::milliseconds(600))).await.unwrap();
+    axeon_jobs::enqueue_with(&db, &record("at"), Enqueue::new().run_at(time::OffsetDateTime::now_utc() + time::Duration::milliseconds(600))).await.unwrap();
     tokio::time::sleep(Duration::from_millis(250)).await;
     assert_eq!(log.len(), 6, "not yet due");
     eventually("delayed jobs", || async { log.len() == 8 }).await;
@@ -581,13 +581,13 @@ async fn schedules_enqueue_each_run_once() {
     assert_eq!(log.runs(), [("nightly".to_string(), 1)]);
 
     // Next runs are in the future, at the next match of each expression.
-    type Time = chrono::DateTime<chrono::Utc>;
+    type Time = time::OffsetDateTime;
     let rows: Vec<(String, String, Time, Option<Time>)> =
         sqlx::query_as("SELECT name, expression, next_run_at, last_run_at FROM axeon_jobs_schedules ORDER BY name")
             .fetch_all(pool)
             .await
             .unwrap();
-    let now = chrono::Utc::now();
+    let now = time::OffsetDateTime::now_utc();
     let (hourly, nightly) = (&rows[0], &rows[1]);
     assert_eq!((hourly.0.as_str(), nightly.0.as_str()), ("hourly", "nightly"));
     assert_eq!(nightly.2, "0 3 * * *".parse::<axeon_jobs::Cron>().unwrap().next_after(now).unwrap());

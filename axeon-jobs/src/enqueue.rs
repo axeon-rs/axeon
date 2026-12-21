@@ -2,7 +2,7 @@
 
 use crate::{Error, Job, Result};
 use axeon_orm::{Db, Transaction};
-use chrono::{DateTime, Utc};
+use time::OffsetDateTime;
 use std::time::Duration;
 
 /// Where to enqueue: `&db`, or `&mut tx` to add the job atomically with the
@@ -30,7 +30,7 @@ impl<'c> From<&'c mut Transaction> for Target<'c> {
 #[derive(Clone, Debug, Default)]
 pub struct Enqueue {
     delay: Option<Duration>,
-    run_at: Option<DateTime<Utc>>,
+    run_at: Option<OffsetDateTime>,
     unique_key: Option<String>,
     queue: Option<String>,
     max_attempts: Option<u32>,
@@ -51,7 +51,7 @@ impl Enqueue {
     }
 
     /// Run no earlier than `at`.
-    pub fn run_at(mut self, at: DateTime<Utc>) -> Self {
+    pub fn run_at(mut self, at: OffsetDateTime) -> Self {
         self.run_at = Some(at);
         self.delay = None;
         self
@@ -94,7 +94,7 @@ pub(crate) struct NewJob<'a> {
     pub max_attempts: i32,
     pub timeout: Duration,
     pub priority: i16,
-    pub run_at: Option<DateTime<Utc>>,
+    pub run_at: Option<OffsetDateTime>,
     pub delay: Option<Duration>,
     pub unique_key: Option<&'a str>,
 }

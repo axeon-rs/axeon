@@ -1031,7 +1031,7 @@ impl<M: Model> Query<M> {
     ///
     /// ```no_run
     /// # use axeon_orm::{Db, Model};
-    /// # #[derive(Model)] struct Product { id: i64, category: String, created_at: chrono::DateTime<chrono::Utc> }
+    /// # #[derive(Model)] struct Product { id: i64, category: String, created_at: time::OffsetDateTime }
     /// # async fn run(db: Db, after: Option<String>) -> axeon_orm::Result<()> {
     /// let page = Product::query()
     ///     .filter(Product::CATEGORY.eq("lighting"))

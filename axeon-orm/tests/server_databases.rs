@@ -5,12 +5,12 @@
 //! - `AXEON_ORM_POSTGRES_URL=postgres://postgres:postgres@localhost:55432/postgres`
 //! - `AXEON_ORM_MYSQL_URL=mysql://root:mysql@localhost:53306/axeon`
 
-#![cfg(all(any(feature = "postgres", feature = "mysql"), feature = "chrono", feature = "json"))]
+#![cfg(all(any(feature = "postgres", feature = "mysql"), feature = "time", feature = "json"))]
 
 use axeon_orm::migrate::{Migration, Migrator};
 use axeon_orm::sqlx::types::Json;
 use axeon_orm::{Backend, Db, DbOptions, Error, Model};
-use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
+use time::{Date, Month, OffsetDateTime, PrimitiveDateTime};
 use serde::{Deserialize, Serialize};
 
 /// One test's database: a fresh PostgreSQL schema or MySQL database.
@@ -96,9 +96,9 @@ struct Sample {
     ratio: Option<f64>,
     label: Option<String>,
     blob: Option<Vec<u8>>,
-    at: Option<DateTime<Utc>>,
-    naive: Option<NaiveDateTime>,
-    day: Option<NaiveDate>,
+    at: Option<OffsetDateTime>,
+    naive: Option<PrimitiveDateTime>,
+    day: Option<Date>,
     doc: Option<serde_json::Value>,
     settings: Option<Json<Settings>>,
 }
@@ -126,7 +126,8 @@ async fn every_type_and_typed_nulls_round_trip(t: &Target) {
     assert_eq!(Sample { id: stored.id, ..empty }, stored);
 
     // All set. PostgreSQL keeps microseconds, so drop the nanoseconds first.
-    let at = DateTime::from_timestamp_micros(Utc::now().timestamp_micros()).unwrap();
+    let now = OffsetDateTime::now_utc();
+    let at = now.replace_nanosecond((now.nanosecond() / 1_000) * 1_000).unwrap();
     let full = Sample {
         id: 0,
         flag: Some(true),
@@ -136,8 +137,8 @@ async fn every_type_and_typed_nulls_round_trip(t: &Target) {
         label: Some("héllo 'quoted' \"double\" ; DROP TABLE samples; --".into()),
         blob: Some(vec![0, 1, 254, 255]),
         at: Some(at),
-        naive: Some(at.naive_utc()),
-        day: NaiveDate::from_ymd_opt(2026, 10, 17),
+        naive: Some(PrimitiveDateTime::new(at.date(), at.time())),
+        day: Date::from_calendar_date(2026, Month::October, 17).ok(),
         doc: Some(serde_json::json!({"nested": {"list": [1, 2, 3]}, "unicode": "✓"})),
         settings: Some(Json(Settings { theme: "dark".into(), beta: true })),
     };
@@ -148,7 +149,7 @@ async fn every_type_and_typed_nulls_round_trip(t: &Target) {
     // Filtering and setting NULL on typed columns.
     assert_eq!(Sample::query().filter(Sample::LABEL.is_null()).count(&db).await.unwrap(), 1);
     assert_eq!(Sample::query().filter(Sample::BIG.eq(i64::MAX)).count(&db).await.unwrap(), 1);
-    assert_eq!(Sample::query().filter(Sample::DAY.lt(NaiveDate::from_ymd_opt(2027, 1, 1).unwrap())).count(&db).await.unwrap(), 1);
+    assert_eq!(Sample::query().filter(Sample::DAY.lt(Date::from_calendar_date(2027, Month::January, 1).unwrap())).count(&db).await.unwrap(), 1);
     let cleared = Sample::query()
         .filter(Sample::ID.eq(stored.id))
         .update(&db, [Sample::AT.set_null(), Sample::DOC.set_null(), Sample::SETTINGS.set_null(), Sample::BLOB.set_null()])

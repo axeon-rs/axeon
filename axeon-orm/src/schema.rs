@@ -40,15 +40,15 @@ fn sql_type(kind: Kind, backend: Backend, indexed: bool) -> &'static str {
         (Backend::Postgres, Kind::Bytes) => "BYTEA",
         (Backend::MySql, Kind::Bytes) => "LONGBLOB",
         (_, Kind::Bytes) => "BLOB",
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         (Backend::Postgres, Kind::DateTime) => "TIMESTAMPTZ",
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         (Backend::Postgres, Kind::NaiveDateTime) => "TIMESTAMP",
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         (Backend::MySql, Kind::DateTime | Kind::NaiveDateTime) => "DATETIME(6)",
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         (Backend::Postgres | Backend::MySql, Kind::Date) => "DATE",
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         (_, Kind::DateTime | Kind::NaiveDateTime | Kind::Date) => "TEXT",
         #[cfg(feature = "uuid")]
         (Backend::Postgres, Kind::Uuid) => "UUID",
@@ -110,7 +110,7 @@ fn column_sql_with(column: &ColumnDef, backend: Backend, inline_keys: bool) -> S
         sql.push_str(&format!(" CHECK ({} IN ({}))", name, values.join(", ")));
     }
     let now = match (backend, column.kind) {
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         (Backend::MySql, Kind::DateTime | Kind::NaiveDateTime) => "CURRENT_TIMESTAMP(6)",
         _ => "CURRENT_TIMESTAMP",
     };
@@ -183,7 +183,7 @@ pub fn create_table<M: Model>(backend: Backend) -> String {
 
 /// `CREATE TABLE IF NOT EXISTS` for a PostgreSQL table partitioned by range
 /// of `column`, whose primary key must include it.
-#[cfg(all(feature = "postgres", feature = "chrono"))]
+#[cfg(all(feature = "postgres", feature = "time"))]
 pub(crate) fn create_partitioned_table<M: Model>(column: &str) -> crate::Result<String> {
     let backend = Backend::Postgres;
     if let Some(unique) = M::COLUMNS.iter().find(|c| c.unique && c.name != column) {

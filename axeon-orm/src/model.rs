@@ -194,10 +194,13 @@ impl ColumnDef {
 /// The current time for a timestamp column of this kind.
 fn now(kind: Kind) -> Option<Value> {
     match kind {
-        #[cfg(feature = "chrono")]
-        Kind::DateTime => Some(Value::DateTime(chrono::Utc::now())),
-        #[cfg(feature = "chrono")]
-        Kind::NaiveDateTime => Some(Value::NaiveDateTime(chrono::Utc::now().naive_utc())),
+        #[cfg(feature = "time")]
+        Kind::DateTime => Some(Value::DateTime(time::OffsetDateTime::now_utc())),
+        #[cfg(feature = "time")]
+        Kind::NaiveDateTime => {
+            let now = time::OffsetDateTime::now_utc();
+            Some(Value::NaiveDateTime(time::PrimitiveDateTime::new(now.date(), now.time())))
+        }
         _ => None,
     }
 }

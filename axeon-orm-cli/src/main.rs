@@ -111,7 +111,17 @@ fn new_migration(dir: &Path, name: &str) -> Result<PathBuf, Failure> {
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {}", dir.display(), e))?;
     let latest = load(dir, false)?.migrations().last().map(|m| m.version);
-    let now: i64 = chrono::Utc::now().format("%Y%m%d%H%M%S").to_string().parse()?;
+    let utc = time::OffsetDateTime::now_utc();
+    let now: i64 = format!(
+        "{:04}{:02}{:02}{:02}{:02}{:02}",
+        utc.year(),
+        u8::from(utc.month()),
+        utc.day(),
+        utc.hour(),
+        utc.minute(),
+        utc.second()
+    )
+    .parse()?;
     let version = latest.map_or(now, |latest| now.max(latest + 1));
     let path = dir.join(format!("{}_{}.sql", version, name));
     let template = format!(

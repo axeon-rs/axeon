@@ -17,13 +17,13 @@ all-features = true
 
 [dependencies]
 axeon-orm-macros = { version = "0.4.0", path = "../axeon-orm-macros" }
-sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio"] }
 futures = { version = "0.3.31", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["sync"] }
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"], optional = true }
+time = { version = "0.3.48", default-features = false, features = ["std", "formatting", "parsing"], optional = true }
 uuid = { version = "1", optional = true }
-serde_json = "1"
+serde_json = "1.0.157"
 base64 = "0.23"
 tracing = "0.1"
 axeon = { version = "1.2", path = "..", default-features = false, features = ["idempotency"], optional = true }
@@ -31,10 +31,10 @@ axeon = { version = "1.2", path = "..", default-features = false, features = ["i
 [dev-dependencies]
 tokio = { version = "1", features = ["full"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
-serde_json = "1"
+serde_json = "1.0.157"
 
 [features]
-default = ["postgres", "sqlite", "tls", "chrono", "json", "axeon"]
+default = ["postgres", "sqlite", "tls", "time", "json", "axeon"]
 # Database backends; enable at least one.
 postgres = ["sqlx/postgres"]
 sqlite = ["sqlx/sqlite"]
@@ -45,7 +45,7 @@ mysql = ["sqlx/mysql"]
 # that combines them compiles in only one rustls provider.
 tls = ["sqlx/tls-rustls-aws-lc-rs"]
 # Column types.
-chrono = ["dep:chrono", "sqlx/chrono"]
+time = ["dep:time", "sqlx/time"]
 uuid = ["dep:uuid", "sqlx/uuid"]
 json = ["sqlx/json"]
 # pgvector `vector` columns, distances and indexes (PostgreSQL).

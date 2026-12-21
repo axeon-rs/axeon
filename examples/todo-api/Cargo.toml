@@ -7,7 +7,7 @@ description = "A complete REST API built with Axeon and axeon-orm: SQLite, migra
 
 [dependencies]
 axeon = { path = "../.." }
-serde_json = "1"
+serde_json = "1.0.157"
 serde = { version = "1", features = ["derive"] }
 axeon-orm = { path = "../../axeon-orm", default-features = false, features = ["sqlite", "axeon"] }
 tokio = { version = "1", features = ["full"] }

@@ -20,14 +20,14 @@ pub enum Kind {
     Text,
     /// `BYTEA` / `BLOB`
     Bytes,
-    /// `TIMESTAMPTZ`; `TEXT` in SQLite. Feature `chrono`.
-    #[cfg(feature = "chrono")]
+    /// `TIMESTAMPTZ`; `TEXT` in SQLite. Feature `time`.
+    #[cfg(feature = "time")]
     DateTime,
-    /// `TIMESTAMP`; `TEXT` in SQLite. Feature `chrono`.
-    #[cfg(feature = "chrono")]
+    /// `TIMESTAMP`; `TEXT` in SQLite. Feature `time`.
+    #[cfg(feature = "time")]
     NaiveDateTime,
-    /// `DATE`; `TEXT` in SQLite. Feature `chrono`.
-    #[cfg(feature = "chrono")]
+    /// `DATE`; `TEXT` in SQLite. Feature `time`.
+    #[cfg(feature = "time")]
     Date,
     /// `UUID`; `BLOB` in SQLite. Feature `uuid`.
     #[cfg(feature = "uuid")]
@@ -67,14 +67,14 @@ pub enum Value {
     /// Raw bytes.
     Bytes(Vec<u8>),
     /// A UTC timestamp.
-    #[cfg(feature = "chrono")]
-    DateTime(chrono::DateTime<chrono::Utc>),
+    #[cfg(feature = "time")]
+    DateTime(time::OffsetDateTime),
     /// A timestamp without time zone.
-    #[cfg(feature = "chrono")]
-    NaiveDateTime(chrono::NaiveDateTime),
+    #[cfg(feature = "time")]
+    NaiveDateTime(time::PrimitiveDateTime),
     /// A date.
-    #[cfg(feature = "chrono")]
-    Date(chrono::NaiveDate),
+    #[cfg(feature = "time")]
+    Date(time::Date),
     /// A UUID.
     #[cfg(feature = "uuid")]
     Uuid(uuid::Uuid),
@@ -116,11 +116,11 @@ impl Hash for Value {
             Value::F64(v) => v.to_bits().hash(state),
             Value::Text(v) => v.hash(state),
             Value::Bytes(v) => v.hash(state),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             Value::DateTime(v) => v.hash(state),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             Value::NaiveDateTime(v) => v.hash(state),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             Value::Date(v) => v.hash(state),
             #[cfg(feature = "uuid")]
             Value::Uuid(v) => v.hash(state),
@@ -135,8 +135,8 @@ impl Hash for Value {
 /// A Rust type that maps to a column.
 ///
 /// Implemented for `bool`, `i32`, `i64`, `f64`, `String`, `Vec<u8>`,
-/// `Option<T>` (nullable), and with features `chrono` (`DateTime<Utc>`,
-/// `NaiveDateTime`, `NaiveDate`), `uuid` (`Uuid`) and `json`
+/// `Option<T>` (nullable), and with features `time` (`OffsetDateTime`,
+/// `PrimitiveDateTime`, `Date`), `uuid` (`Uuid`) and `json`
 /// (`serde_json::Value`, `sqlx::types::Json<T>`).
 pub trait SqlType: Sized {
     /// The column's SQL type.
@@ -181,12 +181,12 @@ sql_type!(i64, I64, |v| Value::I64(*v));
 sql_type!(f64, F64, |v| Value::F64(*v));
 sql_type!(String, Text, |v| Value::Text(v.clone()));
 sql_type!(Vec<u8>, Bytes, |v| Value::Bytes(v.clone()));
-#[cfg(feature = "chrono")]
-sql_type!(chrono::DateTime<chrono::Utc>, DateTime, |v| Value::DateTime(*v));
-#[cfg(feature = "chrono")]
-sql_type!(chrono::NaiveDateTime, NaiveDateTime, |v| Value::NaiveDateTime(*v));
-#[cfg(feature = "chrono")]
-sql_type!(chrono::NaiveDate, Date, |v| Value::Date(*v));
+#[cfg(feature = "time")]
+sql_type!(time::OffsetDateTime, DateTime, |v| Value::DateTime(*v));
+#[cfg(feature = "time")]
+sql_type!(time::PrimitiveDateTime, NaiveDateTime, |v| Value::NaiveDateTime(*v));
+#[cfg(feature = "time")]
+sql_type!(time::Date, Date, |v| Value::Date(*v));
 #[cfg(feature = "uuid")]
 sql_type!(uuid::Uuid, Uuid, |v| Value::Uuid(*v));
 #[cfg(feature = "json")]
@@ -234,11 +234,11 @@ macro_rules! from_value {
 }
 
 from_value!(bool => Bool, i32 => I32, i64 => I64, f64 => F64, String => Text, &str => Text, Vec<u8> => Bytes);
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 from_value!(
-    chrono::DateTime<chrono::Utc> => DateTime,
-    chrono::NaiveDateTime => NaiveDateTime,
-    chrono::NaiveDate => Date,
+    time::OffsetDateTime => DateTime,
+    time::PrimitiveDateTime => NaiveDateTime,
+    time::Date => Date,
 );
 #[cfg(feature = "uuid")]
 from_value!(uuid::Uuid => Uuid);

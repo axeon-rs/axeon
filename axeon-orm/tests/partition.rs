@@ -1,10 +1,10 @@
 //! Partitioned tables (when `AXEON_ORM_POSTGRES_URL` is set).
 
-#![cfg(all(feature = "postgres", feature = "chrono", feature = "sqlite"))]
+#![cfg(all(feature = "postgres", feature = "time", feature = "sqlite"))]
 
 use axeon_orm::partition::Partitioning;
 use axeon_orm::{Db, Error, Model};
-use chrono::{DateTime, TimeZone, Utc};
+use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 
 #[derive(Model, Clone, Debug, PartialEq)]
 struct AuditEvent {
@@ -12,14 +12,14 @@ struct AuditEvent {
     #[model(index)]
     subject: String,
     action: String,
-    occurred_at: DateTime<Utc>,
+    occurred_at: OffsetDateTime,
 }
 
 #[derive(Model, Clone, Debug)]
 struct LlmCall {
     id: i64,
     model: String,
-    occurred_at: DateTime<Utc>,
+    occurred_at: OffsetDateTime,
 }
 
 #[derive(Model)]
@@ -27,11 +27,16 @@ struct Keyed {
     id: i64,
     #[model(unique)]
     code: String,
-    occurred_at: DateTime<Utc>,
+    occurred_at: OffsetDateTime,
 }
 
-fn at(y: i32, m: u32, d: u32) -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(y, m, d, 12, 0, 0).unwrap()
+fn utc(y: i32, m: u8, d: u8, h: u8, mi: u8, s: u8) -> OffsetDateTime {
+    let date = Date::from_calendar_date(y, Month::try_from(m).unwrap(), d).unwrap();
+    PrimitiveDateTime::new(date, Time::from_hms(h, mi, s).unwrap()).assume_utc()
+}
+
+fn at(y: i32, m: u8, d: u8) -> OffsetDateTime {
+    utc(y, m, d, 12, 0, 0)
 }
 
 #[tokio::test]
@@ -63,14 +68,14 @@ async fn monthly_and_daily_partitions() {
 
     let parts = audit.partitions(&db).await.unwrap();
     assert_eq!(parts.len(), 3);
-    assert_eq!(parts[0].from, Some(Utc.with_ymd_and_hms(2026, 11, 1, 0, 0, 0).unwrap()));
-    assert_eq!(parts[0].to, Some(Utc.with_ymd_and_hms(2026, 12, 1, 0, 0, 0).unwrap()));
-    assert_eq!(parts[2].to, Some(Utc.with_ymd_and_hms(2027, 2, 1, 0, 0, 0).unwrap()));
+    assert_eq!(parts[0].from, Some(utc(2026, 11, 1, 0, 0, 0)));
+    assert_eq!(parts[0].to, Some(utc(2026, 12, 1, 0, 0, 0)));
+    assert_eq!(parts[2].to, Some(utc(2027, 2, 1, 0, 0, 0)));
 
     // The model works as usual; rows land in their month's partition.
     let event = |subject: &str, when| AuditEvent { id: 0, subject: subject.into(), action: "approved".into(), occurred_at: when };
     let november = event("case-1", at(2026, 11, 20)).insert(&db).await.unwrap();
-    let december = event("case-2", Utc.with_ymd_and_hms(2026, 12, 1, 0, 0, 0).unwrap()).insert(&db).await.unwrap();
+    let december = event("case-2", utc(2026, 12, 1, 0, 0, 0)).insert(&db).await.unwrap();
     event("case-3", at(2027, 1, 31)).insert(&db).await.unwrap();
     assert!(december.id > november.id, "ids come from one sequence");
     assert_eq!(AuditEvent::find_or_fail(&db, november.id).await.unwrap(), november);
@@ -91,7 +96,7 @@ async fn monthly_and_daily_partitions() {
     assert!(event("too-late", at(2027, 3, 1)).insert(&db).await.is_err());
 
     // Retention: whole partitions that end by the cutoff are dropped.
-    let dropped = audit.drop_before(&db, Utc.with_ymd_and_hms(2026, 12, 15, 0, 0, 0).unwrap()).await.unwrap();
+    let dropped = audit.drop_before(&db, utc(2026, 12, 15, 0, 0, 0)).await.unwrap();
     assert_eq!(dropped, ["audit_events_p2026_11"]);
     assert_eq!(AuditEvent::query().count(&db).await.unwrap(), 2);
     assert_eq!(AuditEvent::find(&db, november.id).await.unwrap(), None);
@@ -103,7 +108,7 @@ async fn monthly_and_daily_partitions() {
     let created = calls.ensure_at(&db, at(2026, 12, 30), 3).await.unwrap();
     assert_eq!(created, ["llm_calls_p2026_12_30", "llm_calls_p2026_12_31", "llm_calls_p2027_01_01", "llm_calls_p2027_01_02"]);
     LlmCall { id: 0, model: "qwen".into(), occurred_at: at(2027, 1, 1) }.insert(&db).await.unwrap();
-    assert_eq!(calls.drop_before(&db, Utc.with_ymd_and_hms(2027, 1, 1, 0, 0, 0).unwrap()).await.unwrap().len(), 2);
+    assert_eq!(calls.drop_before(&db, utc(2027, 1, 1, 0, 0, 0)).await.unwrap().len(), 2);
     assert_eq!(LlmCall::query().count(&db).await.unwrap(), 1);
     db.close().await;
 }

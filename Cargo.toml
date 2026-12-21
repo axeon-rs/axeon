@@ -22,7 +22,7 @@ all-features = true
 [dependencies]
 futures = { version = "0.3.31", default-features = false, features = ["std", "async-await"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 urlencoding = "2.1.3"
 httpdate = "1.0.3"
 tokio = { version = "1.0", features = ["rt-multi-thread", "net", "time", "sync", "fs", "io-util", "signal", "macros"] }
@@ -44,7 +44,7 @@ tower-layer = "0.3"
 http-body = "1"
 multer = { version = "3", default-features = false, optional = true }
 sha2 = { version = "0.11", optional = true }
-cookie = { version = "0.18", features = ["percent-encode", "signed", "private", "key-expansion"], optional = true }
+cookie = { version = "0.18.3", features = ["percent-encode", "signed", "private", "key-expansion"], optional = true }
 getrandom = { version = "0.4", optional = true }
 jsonwebtoken = { version = "11", default-features = false, features = ["aws_lc_rs", "use_pem"], optional = true }
 base64 = "0.23"

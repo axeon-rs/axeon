@@ -5,11 +5,11 @@
 //! Each PostgreSQL test runs in its own schema and each MySQL test in its
 //! own database, so they can run in parallel.
 
-#![cfg(all(feature = "chrono", feature = "json"))]
+#![cfg(all(feature = "time", feature = "json"))]
 
 use axeon_orm::migrate::{Migration, Migrator};
 use axeon_orm::{schema, Backend, Db, Error, Expr, Model, OnConflict, Order, SqlEnum};
-use chrono::{DateTime, Utc};
+use time::OffsetDateTime;
 use serde_json::json;
 
 #[derive(Model, Clone, Debug, PartialEq)]
@@ -23,9 +23,9 @@ struct User {
     bio: Option<String>,
     active: bool,
     #[model(created_at)]
-    created_at: DateTime<Utc>,
+    created_at: OffsetDateTime,
     #[model(updated_at)]
-    updated_at: DateTime<Utc>,
+    updated_at: OffsetDateTime,
     #[model(skip)]
     cached: Option<String>,
 }
@@ -70,8 +70,8 @@ fn user(name: &str, age: i32) -> User {
         age,
         bio: None,
         active: true,
-        created_at: Utc::now(),
-        updated_at: Utc::now(),
+        created_at: OffsetDateTime::now_utc(),
+        updated_at: OffsetDateTime::now_utc(),
         cached: None,
     }
 }
@@ -89,7 +89,7 @@ async fn setup(db: &Db) {
 
 async fn crud(db: &Db) {
     setup(db).await;
-    let before = Utc::now() - chrono::Duration::seconds(5);
+    let before = OffsetDateTime::now_utc() - time::Duration::seconds(5);
     let ada = user("Ada", 36).insert(db).await.unwrap();
     let bob = user("Bob", 41).insert(db).await.unwrap();
     assert!(ada.id > 0 && bob.id > ada.id);
@@ -630,9 +630,9 @@ struct Product {
     name: String,
     price: i64,
     #[model(created_at)]
-    created_at: DateTime<Utc>,
+    created_at: OffsetDateTime,
     #[model(updated_at)]
-    updated_at: DateTime<Utc>,
+    updated_at: OffsetDateTime,
 }
 
 /// Unique on (warehouse, sku) together.
@@ -665,7 +665,7 @@ async fn upserts(db: &Db) {
     db.create_table::<Setting>().await.unwrap();
     db.create_table::<Flag>().await.unwrap();
     db.execute("CREATE UNIQUE INDEX stock_key ON stocks (warehouse, sku)").await.unwrap();
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let product = |sku: &str, name: &str, price| Product {
         id: 0,
         sku: sku.into(),
@@ -841,7 +841,7 @@ async fn bulk_inserts(db: &Db) {
     db.create_table::<Product>().await.unwrap();
     db.create_table::<Setting>().await.unwrap();
     db.create_table::<Flag>().await.unwrap();
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let product = |i: usize| Product { id: 0, sku: format!("SKU-{:05}", i), name: format!("Product {}", i), price: i as i64, created_at: now, updated_at: now };
 
     assert!(Product::insert_many(db, &[]).await.unwrap().is_empty());
@@ -883,7 +883,7 @@ async fn bulk_inserts(db: &Db) {
     // Bulk upsert: existing SKUs are updated (keeping their IDs and
     // created_at), new ones inserted, all in input order.
     let existing = Product::query().filter(Product::SKU.is_in(["SKU-00002", "SKU-00001"])).order_by(Product::SKU.desc()).all(db).await.unwrap();
-    let later = Utc::now() + chrono::Duration::seconds(5);
+    let later = OffsetDateTime::now_utc() + time::Duration::seconds(5);
     let mut changes = vec![
         Product { name: "renamed 2".into(), price: 999, ..existing[0].clone() },
         Product { sku: "NEW-1".into(), name: "new".into(), ..product(0) },

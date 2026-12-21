@@ -1,6 +1,6 @@
 //! Cron expressions for recurring jobs.
 
-use chrono::{DateTime, Datelike, Duration as ChronoDuration, NaiveDate, NaiveDateTime, Timelike, Utc};
+use time::{Date, Duration as TimeDuration, OffsetDateTime, PrimitiveDateTime, Time, UtcOffset};
 use std::fmt;
 use std::str::FromStr;
 
@@ -23,11 +23,18 @@ use std::str::FromStr;
 ///
 /// ```
 /// use axeon_jobs::Cron;
-/// use chrono::{TimeZone, Utc};
+/// use time::{Date, Month, PrimitiveDateTime, Time};
 ///
 /// let nightly: Cron = "0 3 * * *".parse().unwrap();
-/// let now = Utc.with_ymd_and_hms(2026, 11, 30, 14, 5, 0).unwrap();
-/// assert_eq!(nightly.next_after(now), Some(Utc.with_ymd_and_hms(2026, 12, 1, 3, 0, 0).unwrap()));
+/// let now = PrimitiveDateTime::new(
+///     Date::from_calendar_date(2026, Month::November, 30).unwrap(),
+///     Time::from_hms(14, 5, 0).unwrap(),
+/// ).assume_utc();
+/// let expected = PrimitiveDateTime::new(
+///     Date::from_calendar_date(2026, Month::December, 1).unwrap(),
+///     Time::from_hms(3, 0, 0).unwrap(),
+/// ).assume_utc();
+/// assert_eq!(nightly.next_after(now), Some(expected));
 /// ```
 #[derive(Clone, PartialEq, Eq)]
 pub struct Cron {
@@ -93,9 +100,9 @@ impl Cron {
         &self.source
     }
 
-    fn day_matches(&self, date: NaiveDate) -> bool {
+    fn day_matches(&self, date: Date) -> bool {
         let day = self.days & (1 << date.day()) != 0;
-        let weekday = self.weekdays & (1 << date.weekday().num_days_from_sunday()) != 0;
+        let weekday = self.weekdays & (1 << date.weekday().number_days_from_sunday()) != 0;
         match (self.any_day, self.any_weekday) {
             (false, false) => day || weekday,
             _ => day && weekday,
@@ -104,34 +111,35 @@ impl Cron {
 
     /// The first matching minute strictly after `after`, or `None` if the
     /// expression never matches (e.g. `0 0 30 2 *`).
-    pub fn next_after(&self, after: DateTime<Utc>) -> Option<DateTime<Utc>> {
-        let start = after.naive_utc().with_second(0)?.with_nanosecond(0)? + ChronoDuration::minutes(1);
+    pub fn next_after(&self, after: OffsetDateTime) -> Option<OffsetDateTime> {
+        let utc = after.to_offset(UtcOffset::UTC);
+        let start = PrimitiveDateTime::new(utc.date(), Time::from_hms(utc.hour(), utc.minute(), 0).ok()?) + TimeDuration::minutes(1);
         let mut date = start.date();
         let mut first_day = true;
         // Every pattern that matches at all matches within 8 years (Feb 29
         // on a given weekday, say), so this bounds the search.
         for _ in 0..(366 * 8) {
-            if self.months & (1 << date.month()) != 0 && self.day_matches(date) {
+            if self.months & (1 << u8::from(date.month())) != 0 && self.day_matches(date) {
                 let (from_hour, from_minute) = if first_day { (start.hour(), start.minute()) } else { (0, 0) };
                 if let Some(time) = self.time_from(from_hour, from_minute) {
-                    return Some(NaiveDateTime::new(date, time).and_utc());
+                    return Some(PrimitiveDateTime::new(date, time).assume_utc());
                 }
             }
-            date = date.succ_opt()?;
+            date = date.next_day()?;
             first_day = false;
         }
         None
     }
 
     /// The first matching time of day at or after `hour:minute`.
-    fn time_from(&self, hour: u32, minute: u32) -> Option<chrono::NaiveTime> {
+    fn time_from(&self, hour: u8, minute: u8) -> Option<Time> {
         for h in hour..24 {
             if self.hours & (1 << h) == 0 {
                 continue;
             }
             let from = if h == hour { minute } else { 0 };
             if let Some(m) = (from..60).find(|m| self.minutes & (1 << m) != 0) {
-                return chrono::NaiveTime::from_hms_opt(h, m, 0);
+                return Time::from_hms(h, m, 0).ok();
             }
         }
         None
@@ -202,19 +210,24 @@ fn field(text: &str, min: u32, max: u32, names: &[&str], what: &str) -> Result<u
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
+    use time::Month;
 
-    fn at(y: i32, mo: u32, d: u32, h: u32, mi: u32) -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(y, mo, d, h, mi, 0).unwrap()
+    fn at_hms(y: i32, mo: u8, d: u8, h: u8, mi: u8, s: u8) -> OffsetDateTime {
+        let date = Date::from_calendar_date(y, Month::try_from(mo).unwrap(), d).unwrap();
+        PrimitiveDateTime::new(date, Time::from_hms(h, mi, s).unwrap()).assume_utc()
     }
 
-    fn next(expression: &str, after: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    fn at(y: i32, mo: u8, d: u8, h: u8, mi: u8) -> OffsetDateTime {
+        at_hms(y, mo, d, h, mi, 0)
+    }
+
+    fn next(expression: &str, after: OffsetDateTime) -> Option<OffsetDateTime> {
         Cron::parse(expression).unwrap().next_after(after)
     }
 
     #[test]
     fn next_runs() {
-        let now = Utc.with_ymd_and_hms(2026, 10, 22, 14, 37, 12).unwrap();
+        let now = at_hms(2026, 10, 22, 14, 37, 12);
         assert_eq!(next("* * * * *", now), Some(at(2026, 10, 22, 14, 38)));
         assert_eq!(next("*/15 * * * *", now), Some(at(2026, 10, 22, 14, 45)));
         assert_eq!(next("0 3 * * *", now), Some(at(2026, 10, 23, 3, 0)));

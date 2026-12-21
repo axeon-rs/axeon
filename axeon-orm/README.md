@@ -20,7 +20,7 @@ axeon-orm = "0.2"
 
 ```rust
 use axeon_orm::{Db, Model};
-use chrono::{DateTime, Utc};
+use time::OffsetDateTime;
 
 #[derive(Model, Clone, Debug)]
 #[model(has_many(Post))]
@@ -31,7 +31,7 @@ struct User {
     email: String,
     bio: Option<String>,            // nullable
     #[model(created_at)]
-    created_at: DateTime<Utc>,      // set on insert
+    created_at: OffsetDateTime,     // set on insert
 }
 
 #[derive(Model, Clone, Debug)]
@@ -671,7 +671,7 @@ app.post("/transfer", |req| async move {
 | `sqlite` | yes | SQLite |
 | `mysql` | no | MySQL 8 (MariaDB 10.5+ should work but isn't tested) |
 | `tls` | yes | Encrypted connections; needed by most managed databases and MySQL 8's default login |
-| `chrono` | yes | Date and time columns, `created_at` / `updated_at` |
+| `time` | yes | Date and time columns, `created_at` / `updated_at` |
 | `json` | yes | JSON columns (`serde_json::Value`, `sqlx::types::Json<T>`) |
 | `axeon` | yes | Axeon integration |
 | `uuid` | no | `Uuid` columns |
