@@ -220,7 +220,7 @@ dependencies = [
 
 [[package]]
 name = "axeon"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -262,7 +262,7 @@ dependencies = [
 
 [[package]]
 name = "axeon-client"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axeon",
  "reqwest",
@@ -274,7 +274,7 @@ dependencies = [
 
 [[package]]
 name = "axeon-jobs"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axeon",
  "axeon-orm",
@@ -289,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "axeon-openapi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axeon",
  "serde",
@@ -300,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "axeon-orm"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axeon",
  "axeon-orm-macros",
@@ -318,7 +318,7 @@ dependencies = [
 
 [[package]]
 name = "axeon-orm-cli"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "axeon-orm",
  "time",
@@ -350,7 +350,7 @@ dependencies = [
 
 [[package]]
 name = "axeon-redis"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axeon",
  "futures",
@@ -364,7 +364,7 @@ dependencies = [
 
 [[package]]
 name = "axeon-webhooks"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axeon",
  "hmac 0.13.0",
